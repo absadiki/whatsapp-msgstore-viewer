@@ -37,6 +37,12 @@ from kivy.resources import resource_add_path
 from kivy import Config
 from kivy.core.window import Window
 
+from Utility.Utils import clear_media_cache
+from Utility.emoji_text import enable_color_emoji, find_color_emoji_font
+
+# Must happen before any label is built.
+enable_color_emoji()
+
 resolution = Window.size
 height = int(resolution[1] * 0.9)
 # width = str(int(resolution[0]/3))
@@ -66,13 +72,15 @@ class whatsappMsgstoreViewer(MDApp):
 
         self.default_settings = {
             'general_font': 'assets/fonts/Cairo.ttf',
-            'emojis_font': 'assets/fonts/EmojiOneColor.otf',
+            'emojis_font': find_color_emoji_font(),
             'call_log_size': 10
         }
 
         self.selected_chat_id = 0
         self.selected_user = ""
         self.selected_user_status = ""
+        self.selected_jid = ""
+        self.search_message_id = None
 
         self.general_font = self.default_settings['general_font']
         self.emojis_font = self.default_settings['emojis_font']
@@ -96,6 +104,21 @@ class whatsappMsgstoreViewer(MDApp):
         self.db_version = self.db_versions[0]
 
         self.screens_manager = MDScreenManager()
+
+    def on_start(self):
+        # Preview caches are session-only: start clean so a crash cannot leave
+        # thumbnails behind to accumulate.
+        clear_media_cache(self.user_data_dir)
+
+    def on_stop(self):
+        # Stop playback before teardown: an ffpyplayer MediaPlayer left running
+        # keeps non-daemon threads alive and can hang the exit.
+        try:
+            from View.ChatScreen.chat_screen import stop_active_audio
+            stop_active_audio()
+        except Exception:
+            pass
+        clear_media_cache(self.user_data_dir)
 
     def load_db(self):
         version = self.db_version

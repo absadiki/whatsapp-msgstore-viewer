@@ -1,5 +1,10 @@
 import importlib
+import traceback
 from typing import NoReturn
+
+import multitasking
+from kivy.clock import mainthread
+
 import View.MainScreen.main_screen
 import View.screens
 
@@ -17,12 +22,41 @@ class MainScreenController:
     the view to control its actions.
     """
 
+    SEARCH_LIMIT = 200
+
     def __init__(self, model):
         self.model = model  # Model.main_screen.MainScreenModel
         self.view = View.MainScreen.main_screen.MainScreenView(controller=self, model=self.model)
+        self._search_token = 0
 
     def get_view(self) -> View.MainScreen.main_screen:
         return self.view
+
+    def search(self, query):
+        """Run a message search off the UI thread; `_search_token` discards
+        results from queries the user has already moved on from."""
+        self._search_token += 1
+        self._run_search(query, self._search_token)
+
+    @multitasking.task
+    def _run_search(self, query, token):
+        try:
+            results = self.model.search_messages(query, limit=self.SEARCH_LIMIT)
+        except Exception:
+            traceback.print_exc()
+            results = []
+        self._search_done(results, token, query)
+
+    @mainthread
+    def _search_done(self, results, token, query):
+        if token != self._search_token:
+            return
+        self.view.show_search_results(results, query, self.SEARCH_LIMIT)
+
+    def show_search_result(self, chat_id, user, jid, message_id):
+        """Open the chat containing a search result, scrolled to the message."""
+        self.view.app.search_message_id = message_id
+        self.show_chat_screen(chat_id, user, jid)
 
     def on_tap_button_login(self) -> NoReturn:
         """Called when the `LOGIN` button is pressed."""
@@ -41,6 +75,7 @@ class MainScreenController:
     def show_chat_screen(self, chat_id, user, jid):
         self.view.app.selected_chat_id = chat_id
         self.view.app.selected_user = user
+        self.view.app.selected_jid = jid
         self.view.app.status = self.model.get_status(jid)
         self.view.app.screens_manager.current = "chat screen"
 

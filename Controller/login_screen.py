@@ -47,11 +47,13 @@ class LoginScreenController:
                                   title="Error", auto_dismiss=True)
             return False
 
+        # The Whatsapp directory only holds the media files (images, videos, ...).
+        # It may live on a network share that is temporarily unreachable, so a
+        # missing directory must not block the login: messages can still be read
+        # from the local msgstore/wa databases, media is just unavailable.
         if not check_path(self.view.app.wp_dir):
-            self.view.show_dialog(f'Please recheck the provided Whatsapp directory path\n`{self.view.app.wp_dir}`'
-                                  f'\ndoes not exist',
-                                  title="Error", auto_dismiss=True)
-            return False
+            self.view.show_toast('Whatsapp media directory is not reachable.\n'
+                                 'Messages will be loaded, but media files cannot be opened.')
 
         return True
 
