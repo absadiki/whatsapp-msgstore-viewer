@@ -35,16 +35,27 @@ class MainScreenModel(BaseScreenModel):
 
     def get_calls(self, how_many=None):
         calls = self.base.fetch_calls(how_many)
-        if self.base.contacts is not None:
-            # users with their display names
-            for call in calls:
-                try:
-                    call['user'] = self.base.contacts[call['raw_string']]['display_name'] + \
-                                           f" <{call['user']}> "
-
-                except KeyError:
-                    pass  # already mentioned
-
+        contacts = self.base.contacts or {}
+        # show contact names (with their number) instead of bare numbers
+        for call in calls:
+            jid = call.get('raw_string_jid')
+            contact = contacts.get(jid)
+            number = call.get('user') or ''
+            if not contact:
+                continue
+            name = (contact.get('display_name')
+                    or ' '.join(filter(None, (contact.get('given_name'), contact.get('family_name'))))
+                    or '')
+            display_number = contact.get('number') or ''
+            if len(''.join(ch for ch in display_number if ch.isdigit())) < 10:
+                # some contacts carry a truncated legacy number
+                display_number = number or display_number
+            if name and display_number:
+                call['user'] = f'{name} <{display_number}>'
+            elif name:
+                call['user'] = name
+            elif display_number:
+                call['user'] = display_number
         return calls
 
     def get_status(self, jid):
@@ -56,3 +67,21 @@ class MainScreenModel(BaseScreenModel):
                 raise KeyError
         except Exception:
             return "<No Status>"
+
+    def search_messages(self, query, limit=200):
+        """Search message text across all chats, with contact display names."""
+        query = (query or '').strip()
+        if not query:
+            return []
+        results = self.base.search_messages(query, limit)
+        if self.base.contacts is not None:
+            for result in results:
+                jid = result.get('raw_string_jid') or ''
+                if jid.endswith('@g.us'):
+                    continue  # group results already show the subject
+                contact = self.base.contacts.get(jid)
+                if contact:
+                    display_name = contact.get('display_name') or ''
+                    if display_name and display_name != result['user']:
+                        result['user'] = f"{display_name} <{result['user']}>"
+        return results

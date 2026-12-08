@@ -59,5 +59,38 @@
                         height: self.minimum_height
                         orientation: 'vertical'
 
+            Tab:
+                title: "Search"
+                MDBoxLayout:
+                    orientation: "vertical"
+                    padding: [10, 10, 10, 5]
+                    spacing: 5
+                    MDTextField:
+                        id: search_field
+                        hint_text: "Search messages"
+                        mode: "rectangle"
+                        size_hint_y: None
+                        height: dp(48)
+                        on_text: root.on_search_text(self.text)
+                    MLabel:
+                        id: search_status
+                        text: root.search_status
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        font_size: 14
+                        color: [.5, .5, .5, 1]
+                    RV:
+                        id: search_results
+                        viewclass: 'SearchResultItem'
+                        bar_width: 10
+                        scroll_type: ['content', 'bars']
+                        key_size: 'height'
+                        RecycleBoxLayout:
+                            default_size: None, dp(110)
+                            default_size_hint: 1, None
+                            size_hint_y: None
+                            height: self.minimum_height
+                            orientation: 'vertical'
+
 
 

@@ -8,8 +8,9 @@
     MDBoxLayout:
         orientation: "vertical"
         MDBoxLayout:
+            id: header
             size_hint_y: None
-            height: 50
+            height: 80
             spacing: 5
             md_bg_color: app.theme_cls.primary_color
             padding: [0, 0, 10, 0]
@@ -34,14 +35,15 @@
                     size_hint: None, None
             MDBoxLayout:
                 orientation: "vertical"
-                padding: [0, 10, 0, 10]
+                padding: [0, 6, 0, 6]
                 MLabel:
+                    id: contact_title
                     markup: True
                     text: root.selected_user
                     size: self.texture_size
                     size_hint_y: None
                     size_hint_x: None
-                    font_size: 12
+                    font_size: 18
                     bold: True
                     adaptive_size: True
                 MDBoxLayout:
@@ -55,11 +57,12 @@
                         size: 10, 10
                         size_hint: None, None
                     MLabel:
+                        id: contact_status
                         text: root.status
                         size: self.texture_size
                         size_hint_y: None
                         size_hint_x: None
-                        font_size: 10
+                        font_size: 13
                         color: app.theme_cls.opposite_bg_normal
                         adaptive_size: True
         RV:

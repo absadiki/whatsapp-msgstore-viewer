@@ -11,3 +11,5 @@ pycryptodomex==3.17
 protobuf==4.21.12
 emoji
 multitasking
+# opus/aac audio playback (Kivy audio provider); without it only wav/mp3 work
+ffpyplayer

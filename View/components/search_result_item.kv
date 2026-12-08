@@ -1,0 +1,42 @@
+<SearchResultItem>:
+    ripple_behavior: True
+    md_bg_color: 0, 0, 0, 0
+    elevation: 0
+    size_hint_y: None
+    padding: [10, 6, 10, 6]
+    spacing: 4
+    height: box.height + 12
+    on_press: root.controller.show_search_result(root.chat_id, root.user, root.jid, root.message_id)
+    Avatar:
+        source: 'assets/images/avatar.png'
+        pos_hint: {"center_y": .5}
+        radius: [24, ]
+    MDBoxLayout:
+        id: box
+        orientation: "vertical"
+        spacing: 2
+        size_hint_y: None
+        height: self.minimum_height
+        MLabel:
+            text: root.user
+            bold: True
+            font_size: 17
+            size_hint_y: None
+            height: self.texture_size[1]
+            color: app.theme_cls.opposite_bg_normal
+            shorten: True
+            shorten_from: 'right'
+        MLabel:
+            text: root.snippet
+            font_size: 15
+            size_hint_y: None
+            height: self.texture_size[1]
+            color: [.4, .4, .4, 1]
+            shorten: True
+            shorten_from: 'right'
+        MLabel:
+            text: root.timestamp
+            font_size: 15
+            size_hint_y: None
+            height: self.texture_size[1]
+            color: [.55, .55, .55, 1]

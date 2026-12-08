@@ -1,5 +1,9 @@
 #:import hex kivy.utils.get_color_from_hex
 
+<MediaThumbnail@ButtonBehavior+Image>:
+    fit_mode: 'contain'
+    size_hint: None, None
+
 <ChatMessage>:
     orientation: 'vertical'
     height: chat_message.height
@@ -7,11 +11,24 @@
         id: chat_message
         padding: 10
         orientation: 'vertical'
-        md_bg_color: hex('#D9FDD3') if root.from_me == 1 else hex('#FFFFFF')
+        md_bg_color: hex('#FFE9A3') if root.highlighted else (hex('#D9FDD3') if root.from_me == 1 else hex('#FFFFFF'))
         pos_hint: {'right': 1} if root.from_me == 1 else {'left': 1}
-        width: max(msg_text.width, time.width, attachment.width, quote.width) + 20
-        height: msg_text.height + time.height + attachment.height + quote.height + 20
+        width: max(msg_text.width, time.width, attachment.width, quote.width, thumbnail.width, audio_row.width) + 20
+        height: msg_text.height + time.height + attachment.height + quote.height + thumbnail.height + audio_row.height + sender.height + 20
         size_hint: None, None
+        MLabel:
+            id: sender
+            text: root.sender_name if root.show_sender else ''
+            font_size: 17
+            bold: True
+            theme_text_color: 'Custom'
+            color: root.sender_color
+            size_hint_y: None
+            height: self.texture_size[1] if root.show_sender else 0
+            text_size: self.width, None
+            shorten: True
+            shorten_from: 'right'
+            halign: 'right' if root.from_me == 1 else 'left'
         Quote:
             id: quote
             text: f"{root.msg_quoted_text_data}"
@@ -21,10 +38,35 @@
             md_bg_color: hex('#d1f4cc') if root.from_me == 1 else hex('#f5f6f6')
             line_color: hex('#06cf9c') if root.message_quoted_from_me == 0 else hex('#53bdeb')
             padding: (10, 10)
+        MediaThumbnail:
+            id: thumbnail
+            source: root.thumbnail_source
+            size: (root.thumb_width, root.thumb_height) if root.thumbnail_source else (0, 0)
+            on_release: root.open_media(root.media_path) if root.media_path else None
+        MDBoxLayout:
+            id: audio_row
+            orientation: 'horizontal'
+            size_hint: None, None
+            size: (210, 42) if root.audio_path else (0, 0)
+            opacity: 1 if root.audio_path else 0
+            spacing: 2
+            pos_hint: {'right': 1} if root.from_me == 1 else {'left': 1}
+            MDIconButton:
+                id: audio_button
+                icon: root.audio_icon
+                theme_text_color: 'Custom'
+                text_color: app.theme_cls.primary_color
+                size_hint: None, None
+                size: 36, 36
+                pos_hint: {'center_y': .5}
+                on_release: root.toggle_audio()
+            MLabel:
+                text: root.audio_label
+                adaptive_size: True
+                pos_hint: {'center_y': .5}
+                font_size: 13
         MLabel:
             id: msg_text
-            allow_copy: True
-            allow_selection: True
             pos_hint: {'right': 1} if root.from_me == 1 else {'left': 1}
             halign: 'right' if root.from_me == 1 else 'left'
             valign: 'center'
@@ -45,7 +87,7 @@
             pos_hint: {'right': 1} if root.from_me == 1 else {'left': 1}
             text: root.timestamp
             adaptive_size: True
-            font_size: 11
+            font_size: 15
             color: 0,0,0,0.5
 
 

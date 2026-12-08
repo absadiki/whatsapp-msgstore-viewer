@@ -25,11 +25,34 @@ class AbstractDatabase(ABC):
         msgstore_con = sqlite3.connect(self.msgstore, check_same_thread=False)
         msgstore_con.row_factory = lambda c, r: dict([(col[0], r[idx]) for idx, col in enumerate(c.description)])
         self.msgstore_cursor = msgstore_con.cursor()
+        self.sender_column = self.detect_sender_column()
         if wa is not None:
             wa_con = sqlite3.connect(self.wa, check_same_thread=False)
             wa_con.row_factory = lambda c, r: dict([(col[0], r[idx]) for idx, col in enumerate(c.description)])
             self.wa_cursor = wa_con.cursor()
             self.load_contacts(self.wa_cursor)
+
+    def detect_sender_column(self):
+        """Which column carries the sender of a message (None for very old
+        schemas without participant information)."""
+        try:
+            columns = {row['name'] for row in self.msgstore_cursor.execute('PRAGMA table_info(message)')}
+        except Exception:
+            return None
+        for candidate in ('sender_jid_row_id', 'remote_resource'):
+            if candidate in columns:
+                return candidate
+        return None
+
+    def sender_sql(self, alias='sender_jid'):
+        """SELECT / JOIN fragments exposing the message sender as
+        `sender_user` (phone) and `sender_jid` (full jid)."""
+        if self.sender_column == 'sender_jid_row_id':
+            return (f'LEFT JOIN jid AS {alias} ON {alias}._id = message.sender_jid_row_id',
+                    f'{alias}.user AS sender_user, {alias}.raw_string AS sender_jid')
+        if self.sender_column == 'remote_resource':
+            return ('', 'NULL AS sender_user, message.remote_resource AS sender_jid')
+        return ('', 'NULL AS sender_user, NULL AS sender_jid')
 
     @abstractmethod
     def fetch_contact_chats(self):
@@ -97,6 +120,26 @@ class AbstractDatabase(ABC):
              'video_call': 1,
              'timestamp': '2022-10-29  17:45:21'
              }
+        ]
+        """
+        pass
+
+    @abstractmethod
+    def search_messages(self, query, limit=200):
+        """
+        Search message text across all chats.
+
+        Returns a list of dicts, newest first:
+        [
+            {
+                'message_id': 321,
+                'chat_id': 3,                       # id to pass to fetch_chat
+                'raw_string_jid': '123@...',
+                'user': '123456789',                # contact number or group subject
+                'text_data': 'Hello bro',
+                'timestamp': '2022-06-28 22:23:13',
+                'from_me': 0
+            },
         ]
         """
         pass

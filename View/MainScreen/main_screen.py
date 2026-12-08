@@ -7,6 +7,7 @@ Main Screen
 
 from typing import NoReturn
 from kivy.properties import StringProperty, NumericProperty, ObjectProperty
+from kivy.clock import Clock
 from kivymd.uix.card import MDCard
 from kivymd.uix.dialog import MDDialog
 from kivymd.uix.floatlayout import MDFloatLayout
@@ -47,11 +48,24 @@ class CallListItem(RecycleDataViewBehavior, MDCard):
     duration = StringProperty()
 
 
+class SearchResultItem(RecycleDataViewBehavior, MDCard):
+    controller = ObjectProperty()
+    chat_id = NumericProperty()
+    message_id = NumericProperty()
+    jid = StringProperty()
+    user = StringProperty()
+    snippet = StringProperty()
+    timestamp = StringProperty()
+
+
 class MainScreenView(BaseScreenView):
+
+    search_status = StringProperty('')
 
     def __init__(self, **kw):
         super(MainScreenView, self).__init__(**kw)
         self.dialog = MDDialog()
+        self._search_event = None
 
     def show_dialog_wait(self) -> NoReturn:
         """Displays a wait dialog while the model is processing data."""
@@ -80,6 +94,7 @@ class MainScreenView(BaseScreenView):
     def build_group_chat_list(self, group_chats):
         self.ids.group_chat_list.data = [{
             'id': chat['_id'],
+            'jid': chat.get('raw_string_jid', ''),
             'contact_name': fix_emojis(chat['user'], self.app.emojis_font),
             'last_message': fix_emojis(chat['text_data'], self.app.emojis_font) if chat['text_data'] else '',
             'timestamp': '\n'.join(chat['timestamp'].split(' ')),
@@ -96,3 +111,33 @@ class MainScreenView(BaseScreenView):
             'timestamp': call['timestamp'],
             'duration': str(call['duration']),
         } for call in calls]
+
+    def on_search_text(self, text):
+        """Debounced, so typing does not run one database scan per keystroke."""
+        if self._search_event is not None:
+            self._search_event.cancel()
+            self._search_event = None
+        text = (text or '').strip()
+        if not text:
+            self.ids.search_results.data = []
+            self.search_status = 'Type to search across all chats'
+            return
+        self.search_status = 'Searching ...'
+        self._search_event = Clock.schedule_once(
+            lambda dt: self.controller.search(text), 0.35)
+
+    def show_search_results(self, results, query, limit=200):
+        self.ids.search_results.data = [{
+            'controller': self.controller,
+            'chat_id': result['chat_id'],
+            'message_id': result['message_id'],
+            'jid': result.get('raw_string_jid') or '',
+            'user': fix_emojis(result.get('user') or '', self.app.emojis_font),
+            'snippet': fix_emojis((result.get('text_data') or '').strip(), self.app.emojis_font),
+            'timestamp': result.get('timestamp') or '',
+        } for result in results]
+        if results:
+            more = '+' if len(results) >= limit else ''
+            self.search_status = f'{len(results)}{more} message(s) found for "{query}"'
+        else:
+            self.search_status = f'No messages found for "{query}"'

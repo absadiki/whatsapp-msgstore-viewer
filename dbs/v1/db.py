@@ -83,6 +83,8 @@ class Database(AbstractDatabase):
                 WHERE 
 
                 chat_view.raw_string_jid LIKE '%g.us'
+
+                order by chat_view.sort_timestamp desc
                 """
         return self.msgstore_cursor.execute(sql_query).fetchall()
 
@@ -98,6 +100,7 @@ class Database(AbstractDatabase):
 
                 from call_log LEFT JOIN jid
                 ON call_log.jid_row_id = jid._id
+                order by call_log.timestamp desc
                 """
         if how_many:
             return self.msgstore_cursor.execute(sql_query).fetchmany(how_many)
@@ -105,18 +108,42 @@ class Database(AbstractDatabase):
             return self.msgstore_cursor.execute(sql_query).fetchall()
 
     def fetch_chat(self, chat_id):
+        sender_join, sender_select = self.sender_sql()
         sql_query = f"""
         select  message._id, message.key_id, message.from_me, DATETIME(ROUND(message.timestamp / 1000), 'unixepoch') as timestamp,  ifnull(message.text_data, '') as text_data,
         message_media.file_path,
         message_quoted.text_data  as message_quoted_text_data,
         message_quoted.from_me as message_quoted_from_me,
-        message_quoted.key_id as message_quoted_key_id
+        message_quoted.key_id as message_quoted_key_id,
+        {sender_select}
         
         from  message LEFT JOIN message_media 
         ON message._id = message_media.message_row_id
         LEFT JOIN message_quoted 
         ON message._id = message_quoted.message_row_id
+        {sender_join}
         
         WHERE message.chat_row_id={chat_id}
         """
         return self.msgstore_cursor.execute(sql_query).fetchall()
+
+    def search_messages(self, query, limit=200):
+        escaped = (query or '').replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        sql_query = f"""
+        SELECT
+            message._id AS message_id,
+            message.chat_row_id AS chat_id,
+            chat_view.raw_string_jid AS raw_string_jid,
+            CASE WHEN IFNULL(chat_view.subject, '') != '' THEN chat_view.subject
+                 ELSE IFNULL(jid.user, '') END AS user,
+            message.text_data AS text_data,
+            DATETIME(ROUND(message.timestamp / 1000), 'unixepoch') AS timestamp,
+            message.from_me AS from_me
+        FROM message
+        INNER JOIN chat_view ON chat_view._id = message.chat_row_id
+        LEFT JOIN jid ON jid.raw_string = chat_view.raw_string_jid
+        WHERE IFNULL(message.text_data, '') LIKE ? ESCAPE '\\'
+        ORDER BY message.timestamp DESC
+        LIMIT ?
+        """
+        return self.msgstore_cursor.execute(sql_query, (f'%{escaped}%', limit)).fetchall()
