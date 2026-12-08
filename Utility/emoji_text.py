@@ -2,23 +2,23 @@
 # -*- coding: utf-8 -*-
 
 """
-Colour emoji support.
+Color emoji support.
 
-Kivy's text rendering only fills glyphs with a single colour, so colour fonts
-(COLR/CPAL, like Segoe UI Emoji) lose their colours and fall back to the
+Kivy's text rendering only fills glyphs with a single color, so color fonts
+(COLR/CPAL, like Segoe UI Emoji) lose their colors and fall back to the
 monochrome outline. The app runs Kivy with the PIL text provider, and Pillow
-can draw the embedded colour layers - we just have to ask it to.
+can draw the embedded color layers - we just have to ask it to.
 """
 
 import os
 
-# Windows ships a proper colour emoji font built into the OS.
+# Windows ships a proper color emoji font built into the OS.
 WINDOWS_EMOJI_FONTS = [
     r"C:\Windows\Fonts\seguiemj.ttf",
     r"C:\Windows\Fonts\SegoeUIEmoji.ttf",
 ]
 
-# Used only when no system colour emoji font is found.
+# Used only when no system color emoji font is found.
 FALLBACK_EMOJI_FONT = 'assets/fonts/EmojiOneColor.otf'
 
 
@@ -30,7 +30,7 @@ def find_color_emoji_font():
 
 
 def enable_color_emoji():
-    """Teach Kivy's PIL text provider to draw embedded colour glyphs.
+    """Teach Kivy's PIL text provider to draw embedded color glyphs.
 
     Returns True when the patch is in place. Safe to call more than once.
     """
@@ -60,8 +60,8 @@ def enable_color_emoji():
             self._pil_draw.text((int(x), int(y)), text, font=font, fill=color,
                                 embedded_color=True)
         except Exception:
-            # Fonts without a colour table, or a Pillow build without colour
-            # glyph support: draw the plain, single-colour glyph.
+            # Fonts without a color table, or a Pillow build without color
+            # glyph support: draw the plain, single-color glyph.
             self._pil_draw.text((int(x), int(y)), text, font=font, fill=color)
 
     label._render_text = _render_text

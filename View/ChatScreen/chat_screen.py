@@ -32,7 +32,7 @@ from kivymd.toast import toast
 # One voice note plays at a time, app-wide.
 _ACTIVE_AUDIO = {'path': None, 'sound': None, 'event': None, 'widget': None}
 
-# Deterministic per-sender colours for group chats.
+# Deterministic per-sender colors for group chats.
 SENDER_COLORS = [
     [0.85, 0.25, 0.2, 1],
     [0.13, 0.47, 0.78, 1],
