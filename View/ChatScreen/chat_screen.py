@@ -6,6 +6,7 @@ Chat Screen
 """
 
 import os
+import time
 from typing import NoReturn
 from PIL import Image
 from kivy.uix.behaviors import ButtonBehavior
@@ -24,6 +25,9 @@ from View.base_screen import BaseScreenView
 import webbrowser
 from kivy.clock import Clock
 from kivy.core.audio import SoundLoader
+from kivy.core.clipboard import Clipboard
+from kivy.core.window import Window
+from kivymd.toast import toast
 
 # One voice note plays at a time, app-wide.
 _ACTIVE_AUDIO = {'path': None, 'sound': None, 'event': None, 'widget': None}
@@ -37,6 +41,17 @@ SENDER_COLORS = [
     [0.5, 0.28, 0.7, 1],
     [0.0, 0.48, 0.48, 1],
 ]
+
+_PENDING_COPY = {'widget': None, 'event': None}
+
+
+def _cancel_pending_copy(*args):
+    """Cancel any scheduled long-press copy (a release or a new gesture wins)."""
+    event = _PENDING_COPY['event']
+    if event is not None:
+        event.cancel()
+    _PENDING_COPY['widget'] = None
+    _PENDING_COPY['event'] = None
 
 
 def stop_active_audio():
@@ -78,6 +93,7 @@ class Quote(MLabel):
 class ChatMessage(RecycleDataViewBehavior, MDBoxLayout):
     index = 0
     txt_data = StringProperty()
+    raw_text = StringProperty()
     from_me = NumericProperty()  # 1 -> me;
     timestamp = StringProperty()
     media_filename = StringProperty()
@@ -97,6 +113,63 @@ class ChatMessage(RecycleDataViewBehavior, MDBoxLayout):
     show_sender = BooleanProperty(False)
     sender_color = ObjectProperty([0.85, 0.25, 0.2, 1])
     dialog = None
+
+    # Copy gestures (right click, long press, double click)
+    _last_tap = 0.0
+    _window_bound = False
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if not ChatMessage._window_bound:
+            Window.bind(on_touch_up=_cancel_pending_copy)
+            ChatMessage._window_bound = True
+
+    def copy_message_text(self):
+        """Copy the message's plain text (no markup, emojis preserved)."""
+        text = (self.raw_text or '').strip()
+        if not text:
+            toast('Nothing to copy')
+            return
+        Clipboard.copy(text)
+        toast('Message copied')
+
+    def _long_press_copy(self, dt):
+        if _PENDING_COPY['widget'] is not self:
+            return
+        _cancel_pending_copy()
+        self.copy_message_text()
+
+    def on_touch_down(self, touch):
+        if not self.collide_point(*touch.pos):
+            return super().on_touch_down(touch)
+
+        if touch.button == 'right':
+            self.copy_message_text()
+            return True
+
+        now = time.time()
+        if now - self._last_tap < 0.4:
+            self._last_tap = 0.0
+            _cancel_pending_copy()
+            self.copy_message_text()
+            return True
+        self._last_tap = now
+
+        _cancel_pending_copy()
+        _PENDING_COPY['widget'] = self
+        _PENDING_COPY['event'] = Clock.schedule_once(self._long_press_copy, 0.6)
+        return super().on_touch_down(touch)
+
+    def on_touch_move(self, touch):
+        # a scroll/drag is not a long press
+        if _PENDING_COPY['widget'] is self and (abs(touch.dy) > 5 or abs(touch.dx) > 5):
+            _cancel_pending_copy()
+        return super().on_touch_move(touch)
+
+    def on_touch_up(self, touch):
+        if _PENDING_COPY['widget'] is self:
+            _cancel_pending_copy()
+        return super().on_touch_up(touch)
 
     def dialog_dismiss(self):
         del self.dialog
@@ -221,6 +294,10 @@ class ChatMessage(RecycleDataViewBehavior, MDBoxLayout):
 
     def refresh_view_attrs(self, rv, index, data):
         self.index = index
+        self._last_tap = 0.0
+        if _PENDING_COPY['widget'] is self:
+            _cancel_pending_copy()
+        self.raw_text = data.get('text_data') or ''
         self.txt_data = fix_emojis(data['text_data'], MDApp.get_running_app().emojis_font)
         self.sender_name = data.get('sender_name') or ''
         self.show_sender = bool(data.get('show_sender') and self.sender_name)
