@@ -28,6 +28,17 @@ import importlib
 import os
 import sys
 
+# When the script is started by double-clicking it in Explorer, the working
+# directory is not guaranteed to be the project folder. KV rules, assets and
+# fonts are all relative to this file, so make its folder the working
+# directory. (Without this, KV files are not found and screen construction
+# fails with an empty `ids` dict.)
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    os.chdir(APP_DIR)
+except OSError:
+    pass
+
 
 # Set KIVY_TEXT to pil to use the PIL text engine
 os.environ['KIVY_TEXT'] = 'pil'
@@ -59,7 +70,7 @@ screens = View.screens.screens
 
 
 class whatsappMsgstoreViewer(MDApp):
-    KV_DIRS = [os.path.join(os.getcwd(), "View")]
+    KV_DIRS = [os.path.join(APP_DIR, "View")]
     version = __version__
     g_page = __github__
 
